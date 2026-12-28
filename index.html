@@ -520,7 +520,8 @@
       justify-content: center;
       padding: 16px 12px;
       color: var(--ink);
-      transition: filter 0.6s ease, opacity 0.6s ease, box-shadow 0.25s ease, transform 0.25s ease;
+      transform: rotateY(0deg);
+      transition: filter 0.6s ease, opacity 0.6s ease, box-shadow 0.25s ease, visibility 0s linear 0.3s;
     }
     /* Иконка на рубашке карточки, подкрашенная в цвет месяца */
     .card-front::before {
@@ -544,10 +545,10 @@
     }
     .card:hover:not(.is-open) .card-front {
       box-shadow: 0 6px 18px rgba(50, 35, 20, 0.1);
-      transform: translateY(-2px);
     }
     .card:hover:not(.is-open) .card-inner { transform: translateY(-2px); }
     .card.is-open:hover .card-inner { transform: rotateY(180deg) translateY(-2px); }
+    .card.is-open .card-front { visibility: hidden; }
     .card-weekday {
       position: relative;
       z-index: 1;
