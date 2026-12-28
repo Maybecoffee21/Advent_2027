@@ -1074,7 +1074,7 @@
   <div class="modal-backdrop" id="userModal" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="userModalTitle">
       <h2 id="userModalTitle">Укажи имя</h2>
-      <p>Чтобы карточки, которые ты открываешь, запоминались отдельно от других. При каждом новом открытии страницы мы снова спросим имя — так никто не увидит твои открытые карточки.</p>
+      <p>Чтобы карточки, которые ты открываешь, запоминались отдельно от других. Имя сохранится на этом устройстве и не будет спрашиваться при каждом открытии страницы; другой человек сможет сменить имя кнопкой «Сменить имя».</p>
       <input class="modal-input" id="userNameInput" type="text" maxlength="30" placeholder="Например, Аня" autocomplete="given-name">
       <p class="modal-error" id="userModalError" aria-live="polite"></p>
       <div class="modal-actions">
@@ -1689,13 +1689,13 @@
         const data = JSON.parse(raw);
         if (!data || typeof data !== 'object' || Array.isArray(data)) {
           // Старый общий формат отбрасываем: он мог содержать чужие открытые карточки.
-          return { users: {}, simMonth: null };
+          return { users: {}, simMonth: null, lastUser: '' };
         }
         return {
-          // Имя намеренно не восстанавливается: при каждом открытии страницы
-          // новый пользователь начинает с чистого экрана и не видит чужие карточки.
-          // Симулированный месяц тоже не восстанавливается, чтобы тест не «залипал».
+          // Имя пользователя сохраняем, чтобы при следующем открытии не спрашивать его снова.
+          // Симулированный месяц не восстанавливается, чтобы тест не «залипал».
           users: (data.users && typeof data.users === 'object' && !Array.isArray(data.users)) ? data.users : {},
+          lastUser: typeof data.lastUser === 'string' ? data.lastUser.slice(0, 30) : '',
           simMonth: null
         };
       } catch (e) {
@@ -1717,8 +1717,8 @@
         };
       }
       try {
-        // Никаких общих логов, имён и тестовых симуляций: только личные данные по имени.
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ users: state.users }));
+        // Сохраняем личные данные и имя последнего пользователя (чтобы не спрашивать повторно).
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ users: state.users, lastUser: state.currentUser || '' }));
       } catch (e) {
         // localStorage может быть недоступен; работаем без сохранения
       }
@@ -1782,8 +1782,16 @@
       if (saved) {
         state.users = saved.users || {};
         state.simMonth = saved.simMonth;
+        const remembered = (saved.lastUser || '').trim().slice(0, 30);
+        if (remembered) {
+          state.currentUser = remembered;
+          viewed = getUserViewed(remembered);
+          favorites = getUserFavorites(remembered);
+          userLetter = getUserLetter(remembered);
+          state.theme = getUserData(remembered).theme === 'night' ? 'night' : 'day';
+        }
       }
-      saveState(); // удаляем старые общие логи из localStorage, если они были
+      saveState(); // нормализуем хранилище (и удаляем старые общие логи, если они были)
     })();
 
     function getTodayKey() {
@@ -2645,7 +2653,9 @@
       }
 
       setupNavObserver();
-      scrollToCurrentMonth();
+      // При открытии страницы остаёмся наверху: не прокручиваем к текущему месяцу.
+      if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+      window.scrollTo(0, 0);
       updateDebugStatus();
 
       if (!state.currentUser) openUserModal();
